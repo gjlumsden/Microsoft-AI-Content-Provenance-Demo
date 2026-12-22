@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/scripts/" />
+  <Folder Name="/scripts/azd/">
+    <Project Path="scripts/azd/Setup/Setup.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/ContentProvenance/ContentProvenance.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ContentProvenance.Tests/ContentProvenance.Tests.csproj" />
+  </Folder>
+</Solution>

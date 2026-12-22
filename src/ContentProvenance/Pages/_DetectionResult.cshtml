@@ -1,0 +1,41 @@
+@model DetectionResult
+@switch (Model.Outcome)
+{
+    case DetectionResult.Detected:
+        <ul class="signal-list">
+            @foreach (Marker marker in Model.Markers)
+            {
+                <li>
+                    <strong>@(marker.Type switch
+                    {
+                        "Watermark" => "Invisible watermark",
+                        "C2PA" => "C2PA Content Credentials",
+                        "Metadata" => "AI declaration in file metadata",
+                        _ => marker.Type
+                    })</strong>
+                    <span>@marker.Provider @marker.ModelName</span>
+                    @if (marker.Timestamp is DateTimeOffset timestamp)
+                    {
+                        <time datetime="@timestamp.ToString("O")">@timestamp.ToString("u")</time>
+                    }
+                </li>
+            }
+        </ul>
+        break;
+    case DetectionResult.NotDetected:
+        <p>The check cannot tell you whether a person or AI made this file.</p>
+        break;
+    case DetectionResult.Unavailable:
+        <p>The app did not check this item.</p>
+        break;
+    case DetectionResult.RateLimited:
+        <p class="error">Azure received too many requests. Wait before you retry.</p>
+        break;
+    default:
+        <p class="error">The check did not return a usable result.</p>
+        break;
+}
+@if (Model.OperationId is string operationId)
+{
+    <details class="operation"><summary>Azure operation details</summary><code>@operationId</code></details>
+}

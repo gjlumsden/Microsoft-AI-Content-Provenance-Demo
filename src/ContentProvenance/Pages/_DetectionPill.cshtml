@@ -1,0 +1,12 @@
+@model DetectionResult
+@{
+    (string label, string tone) = Model.Outcome switch
+    {
+        DetectionResult.Detected => ("AI provenance signals detected", "positive"),
+        DetectionResult.NotDetected => ("No supported AI provenance signals detected", "neutral"),
+        DetectionResult.Unavailable => ("Check unavailable", "caution"),
+        DetectionResult.RateLimited => ("Check rate limited", "caution"),
+        _ => ("Check failed", "error")
+    };
+}
+<span class="outcome-pill @tone" tabindex="-1">@label</span>

@@ -1,0 +1,65 @@
+@model Exhibit
+
+<section class="detection-conditions" aria-labelledby="detection-conditions-title">
+    <h2 id="detection-conditions-title">When detection is possible</h2>
+    <dl>
+        @switch (Model.Key)
+        {
+            case "text":
+                <dt>Text watermark settings</dt>
+                <dd>In <code>RequestControlled</code> mode, a supported model watermarks eligible
+                    responses on request. <strong>Generate original</strong> requests a watermark with
+                    <code>x-ms-oai-enable-text-watermark: true</code>.</dd>
+                <dd>In <code>AlwaysEnabled</code> mode, a supported model watermarks eligible responses without a request for a watermark.
+                    In <code>Disabled</code> mode, the model does not add a watermark.</dd>
+                <dt>Checking a text watermark</dt>
+                <dd>Use a detector that supports the watermark. You need Microsoft approval to use
+                    <a href="https://learn.microsoft.com/azure/foundry/responsible-ai/content-safety/provenance-disclosure#free-form-text-detection">Microsoft's free-form text detection API</a>.
+                    A watermark request does not confirm that the model added one.</dd>
+                break;
+            case "image":
+                <dt>Signals to check</dt>
+                <dd>A compatible verifier can check the signature and file binding in a signed C2PA manifest.
+                    A compatible detector can report an embedded image watermark.
+                    Supported Foundry models can include one or both signals in their original output.</dd>
+                <dt>Limits</dt>
+                <dd>You cannot tell whether an image has a supported signal from its file extension,
+                    appearance or use of AI. Check the original and the published copy.</dd>
+                break;
+            case "audio":
+                <dt>Signals to check</dt>
+                <dd>A compatible detector can recognise an embedded audio watermark in supported
+                    generated audio. Azure Speech uses text-to-speech to make the WAV exhibit.
+                    A compatible verifier can check Content Credentials if the file contains them.</dd>
+                <dt>Limits</dt>
+                <dd>Signals vary by voice, file format and how you generate the audio.
+                    A playable WAV or MP3 may have no detectable signal.</dd>
+                break;
+            case "video":
+                <dt>Signals to check</dt>
+                <dd>A compatible verifier can check any C2PA Content Credentials in the video.
+                    Azure Speech batch avatar synthesis makes the original MP4 for this exhibit.
+                    A compatible detector can report a watermark in supported video.</dd>
+                <dt>Limits</dt>
+                <dd>The verifier accepts MP4 and reports the signals it recognises in the file you submit.
+                    An avatar or animation is not a provenance signal.</dd>
+                break;
+            case "document":
+                <dt>Signals to check</dt>
+                <dd>A compatible verifier can report signals in the file, such as a signed C2PA manifest
+                    or an Office AI declaration that a supported Copilot or Office workflow adds.</dd>
+                <dt>Limits</dt>
+                <dd>If you put AI-written text into Word, that step does not add an Office AI declaration or
+                    Content Credentials. A file check cannot verify a free-form text watermark in the document.
+                    The Word exhibit uses a passage from Microsoft Foundry.</dd>
+                break;
+        }
+    </dl>
+    @if (Model.Key != "text")
+    {
+        <p class="detection-note">Use a file format the verifier supports. If the checker rejects the format
+            or the check fails, you cannot tell whether the file contains a supported signal.
+            <a href="https://learn.microsoft.com/azure/foundry/responsible-ai/content-safety/how-to-provenance-detection#supported-formats">Supported formats for this app's checker</a>
+        </p>
+    }
+</section>

@@ -1,0 +1,264 @@
+@page
+@model IndexModel
+@{
+    var exhibit = Model.Exhibit;
+    const string notice = "Connect Azure Content Safety and Blob Storage to run a check.";
+    string? humanOriginal = Model.HasHumanFile
+        ? Url.Page("/Index", "Media", new { kind = exhibit.Key, origin = "human" }) : null;
+    string? humanPreview = exhibit.Key == "image" && Model.HasImagePreview
+        ? Url.Page("/Index", "ImagePlate") : humanOriginal;
+    string? aiOriginal = Model.HasGeneratedFile
+        ? Url.Page("/Index", "Media", new { kind = exhibit.Key, origin = "ai" }) : null;
+    string? aiPreview = Model.PreviewId is Guid id
+        ? Url.Page("/Index", "Preview", new { id }) : aiOriginal;
+    var human = new ExhibitPreview(exhibit.Key, "Human-created", exhibit.HumanTitle, humanPreview, Model.HumanText);
+    var ai = new ExhibitPreview(exhibit.Key, "AI-generated", $"AI-generated {exhibit.Heading.ToLowerInvariant()}",
+        aiPreview, Model.GeneratedText);
+    string? pairUnavailable = Model.PairUnavailableReason;
+}
+<!doctype html>
+<html lang="en-GB">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@exhibit.Heading | Origin Desk</title>
+    <link rel="icon" href="~/origin.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="~/desk.css" asp-append-version="true">
+    <script src="~/desk.js" asp-append-version="true" defer></script>
+</head>
+<body>
+    <a class="skip" href="#workbench">Skip to the exhibit</a>
+    <header class="masthead">
+        <div class="frame masthead-inner">
+            <a class="brand" asp-page="/Index">
+                <svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36">
+                    <path d="M18 1 35 18 18 35 1 18Z" fill="none" stroke="currentColor"/>
+                    <path d="M18 8 28 18 18 28 8 18Z" fill="none" stroke="currentColor"/>
+                    <circle cx="18" cy="18" r="3" fill="currentColor"/>
+                </svg>
+                <span>Origin Desk</span>
+            </a>
+            <a class="reference" href="https://ai.azure.com/nextgen/validate">Microsoft verifier <span aria-hidden="true">&#8599;</span></a>
+        </div>
+    </header>
+    <main class="frame" id="workbench" data-modality="@exhibit.Key">
+        <nav class="index" aria-label="Content types">
+            @foreach (Exhibit entry in ExhibitCatalog.All)
+            {
+                <a asp-page="/Index" asp-route-kind="@entry.Key" aria-current="@(entry.Key == exhibit.Key ? "page" : null)">
+                    <span class="index-number" aria-hidden="true">@entry.Number</span>@entry.Heading
+                </a>
+            }
+        </nav>
+        <div class="title-row">
+            <div class="title-block">
+                <h1>@exhibit.Heading</h1>
+            </div>
+        </div>
+        <div class="workspace @(exhibit.Key == "text" ? "text-workspace" : null)">
+            <div class="specimen">
+                <form class="pair-action" method="post" asp-page-handler="Pair"
+                      data-check-form="Checking both exhibits">
+                    <input type="hidden" name="kind" value="@exhibit.Key">
+                    @if (Model.PreviewId is Guid pairPreview)
+                    {
+                        <input type="hidden" name="previewId" value="@pairPreview">
+                    }
+                    <button class="pair-button" type="submit" disabled="@(pairUnavailable is not null)"
+                            aria-describedby="@(pairUnavailable is null ? null : "pair-unavailable")">
+                        Check both exhibits
+                        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
+                             stroke-width="2" aria-hidden="true">
+                            <circle cx="10.5" cy="10.5" r="6.5" />
+                            <path stroke-linecap="round" d="m15.2 15.2 4.3 4.3" />
+                        </svg>
+                    </button>
+                    @if (pairUnavailable is not null)
+                    {
+                        <p id="pair-unavailable">@pairUnavailable</p>
+                        @if (exhibit.Key == "text")
+                        {
+                            <details class="text-access">
+                                <summary>Request text detection access</summary>
+                                <p>Email <a href="mailto:provenance-api-access@microsoft.com">provenance-api-access@microsoft.com</a>
+                                    with your name, work email, organisation or affiliation, Azure subscription ID,
+                                    and a brief description of how you intend to use the detector.</p>
+                                <p>After approval, obtain the API endpoint and authentication instructions,
+                                    plus the request and response format, to connect the detector to Origin Desk.</p>
+                            </details>
+                        }
+                    }
+                </form>
+                <div class="exhibit-pair">
+                    <section class="exhibit-entry" data-origin="human" aria-labelledby="human-title">
+                        <p class="label"><span aria-hidden="true">A</span> Human-created</p>
+                        <partial name="_ExhibitPreview" model="human" />
+                        <h2 id="human-title">@exhibit.HumanTitle</h2>
+                        <p class="credit"><a href="@exhibit.Source">@exhibit.Author</a> <span aria-hidden="true">/</span>
+                            <a href="@exhibit.LicenseUrl">@exhibit.License</a></p>
+                        @if (exhibit.Key == "image" && Model.HasImagePreview)
+                        {
+                            <p class="source-note">Resized preview</p>
+                        }
+                        @if (exhibit.Key == "audio" && Model.HasHumanFile)
+                        {
+                            <p class="source-note">MP3 copy of the source recording</p>
+                        }
+                        @if (Model.HumanExhibitResult is DetectionResult humanDetails)
+                        {
+                            <partial name="_ExhibitResult" model="humanDetails" />
+                        }
+                        @if (humanOriginal is not null && exhibit.Key != "document")
+                        {
+                            <a class="link-button" href="@humanOriginal" download="@exhibit.HumanFile">Download original</a>
+                        }
+                        @if (Model.CanDetect && Model.HasHumanFile)
+                        {
+                            <form method="post" asp-page-handler="Exhibit" data-check-form="Checking the human-created exhibit">
+                                <input type="hidden" name="kind" value="@exhibit.Key">
+                                <input type="hidden" name="origin" value="human">
+                                <button class="link-button" type="submit">Check this exhibit <span aria-hidden="true">&#8594;</span></button>
+                            </form>
+                        }
+                    </section>
+                    <section class="exhibit-entry" data-origin="ai" aria-labelledby="ai-title">
+                        <p class="label"><span aria-hidden="true">B</span> AI-generated</p>
+                        <partial name="_ExhibitPreview" model="ai" />
+                        <h2 id="ai-title">@Model.GeneratedSource</h2>
+                        @if (aiPreview is not null)
+                        {
+                            @if (Model.IsPackagedDocument)
+                            {
+                                <p class="source-note">This Word document contains text from Microsoft Foundry. Copilot did not create the document.</p>
+                            }
+                            <p class="credit">@((Model.PreviewId is null ? Model.GeneratedLicence : null)
+                                ?? "Azure output for this demo. No Creative Commons licence listed.")</p>
+                            @if (Model.AiExhibitResult is DetectionResult aiDetails)
+                            {
+                                <partial name="_ExhibitResult" model="aiDetails" />
+                            }
+                            @if (exhibit.Key != "document")
+                            {
+                                <a class="link-button" href="@aiPreview" download="@exhibit.GeneratedFile">Download original</a>
+                            }
+                            @if (Model.CanDetect && Model.PreviewId is null)
+                            {
+                                <form method="post" asp-page-handler="Exhibit" data-check-form="Checking the AI-generated exhibit">
+                                    <input type="hidden" name="kind" value="@exhibit.Key">
+                                    <input type="hidden" name="origin" value="ai">
+                                    <button class="link-button" type="submit">Check this exhibit <span aria-hidden="true">&#8594;</span></button>
+                                </form>
+                            }
+                        }
+                        else if (exhibit.Key == "document")
+                        {
+                            <p class="source-note">Upload an original Copilot-created document to check it.</p>
+                        }
+                        else if (exhibit.Key == "video" && !Model.CanGenerate)
+                        {
+                            <p class="source-note">Upload an original Azure Speech video to check it.</p>
+                        }
+                        else if (!Model.CanGenerate)
+                        {
+                            <p class="source-note">Connect @exhibit.Generator to generate an original.</p>
+                        }
+                        @if (Model.CanGenerate)
+                        {
+                            <form method="post" asp-page-handler="Generate"
+                                  data-check-form="@(Model.CanDetect ? "Generating and checking the exhibit" : "Generating the exhibit")">
+                                <input type="hidden" name="kind" value="@exhibit.Key">
+                                <button class="link-button" type="submit">
+                                    @(Model.CanDetect ? "Generate and check" : "Generate original") <span aria-hidden="true">&#8594;</span>
+                                </button>
+                            </form>
+                        }
+                    </section>
+                </div>
+                <partial name="_DetectionConditions" model="exhibit" />
+                @if (exhibit.Key == "text" && Model.Error is string textError)
+                {
+                    <div class="evidence" id="evidence" tabindex="-1">
+                        <p role="alert" class="error">@textError</p>
+                    </div>
+                }
+            </div>
+            @if (exhibit.Key != "text")
+            {
+                <aside class="inspection" aria-labelledby="inspection-title">
+                    <div class="inspection-header">
+                        <h2 id="inspection-title">Check your files</h2>
+                    </div>
+                    <form class="upload" method="post" enctype="multipart/form-data" asp-page-handler="Upload"
+                          data-check-form="Checking your files">
+                        <input type="hidden" name="kind" value="@exhibit.Key">
+                        <label for="original-file">Original file</label>
+                        <input id="original-file" name="originalFile" type="file" accept="@exhibit.Accept" required>
+                        <details>
+                            <summary>Compare a published copy</summary>
+                            <label for="published-file">Published copy</label>
+                            <input id="published-file" name="publishedFile" type="file" accept="@exhibit.Accept">
+                        </details>
+                        <button class="secondary" type="submit" disabled="@(!Model.CanDetect)">
+                            Check provenance <span aria-hidden="true">&#8594;</span>
+                        </button>
+                    </form>
+                    @if (Model.Original is not null || Model.Error is not null || !Model.CanDetect)
+                    {
+                        <div class="evidence" id="evidence" tabindex="-1">
+                            @if (Model.Error is string error)
+                            {
+                                <p role="alert" class="error">@error</p>
+                            }
+                            @if (Model.Original is DetectionResult original)
+                            {
+                                <h3>Upload results</h3>
+                                <p class="result-title"><strong>Original</strong> @Model.OriginalName</p>
+                                <partial name="_DetectionPill" model="original" />
+                                <partial name="_DetectionResult" model="original" />
+                                @if (Model.Published is DetectionResult published)
+                                {
+                                    <p class="result-title"><strong>Published copy</strong> @Model.PublishedName</p>
+                                    <partial name="_DetectionPill" model="published" />
+                                    <partial name="_DetectionResult" model="published" />
+                                    @if (original.Succeeded && published.Succeeded && original.Markers.Count > 0)
+                                    {
+                                        <h4>Signals from the original</h4>
+                                        <ul class="signal-list">
+                                            @foreach (Marker marker in original.Markers)
+                                            {
+                                                <li><strong>@marker.Type @marker.Provider @marker.ModelName</strong>
+                                                    <span>@(MarkerComparison.IsPresent(marker, published) ? "Detected in this copy" : "Not detected in this copy")</span></li>
+                                            }
+                                        </ul>
+                                    }
+                                    else if (!original.Succeeded || !published.Succeeded)
+                                    {
+                                        <p>You need a successful check for each file to compare them.</p>
+                                    }
+                                    else
+                                    {
+                                        <p>The verifier found no signals in the original to compare.</p>
+                                    }
+                                }
+                            }
+                            else if (!Model.CanDetect && Model.Error is null)
+                            {
+                                <p class="connection-note">@notice</p>
+                            }
+                        </div>
+                    }
+                </aside>
+            }
+        </div>
+    </main>
+    <footer class="frame footer">
+        <a href="https://learn.microsoft.com/azure/foundry/responsible-ai/content-safety/provenance-disclosure">About content provenance <span aria-hidden="true">&#8599;</span></a>
+    </footer>
+    <dialog id="check-progress" class="check-progress" aria-labelledby="check-progress-title"
+            aria-describedby="check-progress-note">
+        <div class="check-spinner" aria-hidden="true"></div>
+        <h2 id="check-progress-title" tabindex="-1" autofocus>Checking provenance</h2>
+        <p id="check-progress-note">Keep this page open until the request finishes.</p>
+    </dialog>
+</body>
+</html>

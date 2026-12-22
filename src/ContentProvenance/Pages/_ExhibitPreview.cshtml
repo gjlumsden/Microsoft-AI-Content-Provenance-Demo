@@ -1,0 +1,40 @@
+@model ExhibitPreview
+
+@if (Model.Text is string passage)
+{
+    <div class="exhibit-preview prose-preview" role="region" aria-label="@Model.Label passage" tabindex="0">
+        <p>@passage</p>
+    </div>
+}
+else if (Model.Address is string address)
+{
+    @switch (Model.Kind)
+    {
+        case "image":
+            <figure class="exhibit-preview image-plate">
+                <img src="@address" alt="@Model.Title">
+            </figure>
+            break;
+        case "audio":
+            <div class="exhibit-preview audio-plate">
+                <audio controls preload="none" src="@address" aria-label="@Model.Title">
+                    Your browser cannot play this audio.
+                </audio>
+            </div>
+            break;
+        case "video":
+            <div class="exhibit-preview film-plate">
+                <video controls playsinline preload="metadata" src="@address" aria-label="@Model.Title"></video>
+            </div>
+            break;
+        case "document":
+            <div class="exhibit-preview document-plate">
+                <a href="@address">Download Word document</a>
+            </div>
+            break;
+    }
+}
+else
+{
+    <div class="exhibit-preview empty-plate">No @Model.Label.ToLowerInvariant() exhibit available.</div>
+}
