@@ -33,15 +33,24 @@ The app uses [`ContentProvenanceClient`](https://learn.microsoft.com/dotnet/api/
 | [Azure Developer CLI](https://learn.microsoft.com/azure/developer/azure-developer-cli/install-azd) | 1.40 |
 | [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) | 2.76 |
 
-Use the approved Azure subscription and deploy to Sweden Central. The deployer needs **Owner**, or **Contributor** and **Role Based Access Control Administrator**, at subscription scope to create the resource group, services and role assignments. To run the app, sign in with Azure CLI to the same tenant.
+Check [available model quota](https://learn.microsoft.com/azure/foundry/openai/how-to/quota) in the Azure subscription and region you plan to use. The template creates these deployments:
 
-Set `AZURE_DEVELOPER_IP` in the azd environment to the approved public IPv4 address with `/32`. If you omit this value, provisioning leaves the route from your computer closed. The Content Safety managed identity uses a separate Azure subscription rule and a container-scoped role.
+| Model | Version | Deployment SKU | Required capacity | Used for |
+|---|---|---|---|---|
+| `gpt-5-mini` | `2025-08-07` | `DataZoneStandard` | 1 unit | Text generation with `RequestControlled` watermarking |
+| `gpt-image-1.5` | `2025-12-16` | `DataZoneStandard` | 1 unit | Image generation |
+
+Choose any region that supports both model deployments, Content Safety file provenance, and Speech text-to-speech and batch avatar generation. The template uses the region you select in `azd up`.
+
+The deployer needs **Owner**, or **Contributor** and **Role Based Access Control Administrator**, at subscription scope to create the resource group, services and role assignments. To run the app, sign in with Azure CLI to the deployment tenant.
+
+Set `AZURE_DEVELOPER_IP` in the azd environment to your public-facing client IPv4 address with `/32`, as seen by Azure from the network where you run the app. If you omit this value, provisioning leaves the route from your computer closed. The Content Safety managed identity uses a separate Azure subscription rule and a container-scoped role.
 
 ## Getting started
 
 1. Install the prerequisites.
 2. Sign in: `azd auth login`.
-3. Run `azd up` to create the Azure resources and prepare the local exhibit files. You run the website on your computer.
+3. Run `azd up` and select your subscription and a region that meets the prerequisites. This creates the Azure resources and prepares the local exhibit files.
 4. Run `dotnet run --project src/ContentProvenance` and open [localhost:5082](http://localhost:5082).
 
 ## Monitoring
@@ -81,7 +90,7 @@ Run `azd down --purge` from the repository root to remove the Azure resources. T
 | The app checks the publishing copy you provide and leaves the source files unchanged. | Use the output of the publishing workflow you want to test. |
 | The website runs on localhost and uses your signed-in Azure identity. It has no user sign-in or tenant isolation of its own. | Run it on your computer. Add authentication, authorisation, and workload credentials before hosting it for other users. |
 
-In the Sweden Central deployment, the detector reported a watermark and C2PA for a Foundry image. It reported a watermark for Speech audio and C2PA for a Speech avatar video. It found no supported signals in the four human-created file controls. These results cover the files in that run. The run did not include a free-form text check or a positive Copilot document.
+In a live test, the detector reported a watermark and C2PA for a Foundry image. It reported a watermark for Speech audio and C2PA for a Speech avatar video. It found no supported signals in the four human-created file controls. These results cover the files in that run. The run did not include a free-form text check or a positive Copilot document.
 
 ### Creative Commons exhibits
 
